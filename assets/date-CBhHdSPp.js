@@ -1,0 +1,1 @@
+const u={ar:["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"],en:["January","February","March","April","May","June","July","August","September","October","November","December"]};function o(e,r){const[t,a,n]=e.split("-").map(Number);return`${n} ${u[r][a-1]} ${t}`}export{o as l};
