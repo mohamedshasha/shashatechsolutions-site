@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a1430">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://shashatechsolutions.com https://fsn1.your-objectstorage.com https://nbg1.your-objectstorage.com https://hel1.your-objectstorage.com https://proof.ovh.net https://ams-nl-ping.vultr.com https://fra1.digitaloceanspaces.com https://www.cloudflare.com; base-uri 'none'; form-action 'none'">
+<title>اختبار الشبكة — شاشا</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #0a1430; color: #eef2fb; font: 17px/1.65 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, sans-serif; }
+main { max-width: 560px; margin: 0 auto; padding: 24px 16px 40px; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 8px; }
+p { margin: 0 0 12px; } .dim { color: #a9b4cf; font-size: 15px; }
+fieldset { border: 0; padding: 0; margin: 20px 0 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+legend { margin-bottom: 8px; font-weight: 600; }
+fieldset label { position: relative; display: grid; place-items: center; min-height: 52px; border: 1px solid #4a5a88; border-radius: 8px; font-weight: 600; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset label:has(:checked) { background: #F68522; color: #1a1206; border-color: #F68522; }
+.chk { display: flex; gap: 10px; align-items: center; min-height: 48px; } .chk input { width: 24px; height: 24px; flex: none; accent-color: #F68522; }
+button { font: inherit; font-weight: 700; width: 100%; min-height: 52px; border-radius: 8px; border: 1px solid #F68522; background: #F68522; color: #1a1206; margin-top: 10px; }
+button.sec { background: transparent; color: #eef2fb; border-color: #4a5a88; } button:disabled { opacity: .5; }
+:is(button, input):focus-visible, fieldset label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #26355f; }
+li small { display: block; color: #a9b4cf; font-size: 14px; }
+li b { flex: none; } .ok { color: #74dba0; } .mid { color: #ffc46b; } .no { color: #ff9b8f; }
+#msg { min-height: 28px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>اختبار الشبكة</h1>
+<p>نتأكد أن خوادم شاشة الهاتف تفتح من شبكتك. يستغرق دقيقة أو أقل، ونكرره لكل شبكة.</p>
+<form id="f">
+<fieldset><legend>الشريحة التي تستخدمها الآن</legend>
+<label><input type="radio" name="net" value="زين">زين</label><label><input type="radio" name="net" value="سوداني">سوداني</label><label><input type="radio" name="net" value="MTN">MTN</label></fieldset>
+<label class="chk"><input type="checkbox" id="vpn">أغلقت VPN والواي فاي، وأستخدم بيانات الشريحة</label>
+<button id="go">ابدأ الاختبار</button>
+</form>
+<p id="msg" role="status"></p>
+<div id="out"></div>
+<p class="dim">يتصل الاختبار بالشركات الظاهرة في القائمة فقط، ولا يرسل لها سوى طلب اتصال عادي. النتيجة تبقى على هاتفك حتى ترسلها أنت.</p>
+</main>
+<script>
+'use strict';
+const HOSTS = [
+  ['site', 'موقع شاشا', 'للمقارنة، يُفترض أن يفتح', 'https://shashatechsolutions.com/robots.txt'],
+  ['hz1', 'Hetzner فالكنشتاين', 'ألمانيا', 'https://fsn1.your-objectstorage.com/'],
+  ['hz2', 'Hetzner نورمبرغ', 'ألمانيا', 'https://nbg1.your-objectstorage.com/'],
+  ['hz3', 'Hetzner هلسنكي', 'فنلندا', 'https://hel1.your-objectstorage.com/'],
+  ['ovh', 'OVH', 'بديل، فرنسا', 'https://proof.ovh.net/'],
+  ['vultr', 'Vultr', 'بديل، هولندا', 'https://ams-nl-ping.vultr.com/'],
+  ['do', 'DigitalOcean', 'بديل، ألمانيا', 'https://fra1.digitaloceanspaces.com/'],
+  ['cf', 'Cloudflare', 'للمقارنة، تعثر سابقاً على زين', 'https://www.cloudflare.com/cdn-cgi/trace'],
+];
+const ROUNDS = 5, GAP = 2500, LIMIT = 10000, NETS = ['زين', 'سوداني', 'MTN'], KEY = 'shasha-net-test';
+const $ = (i) => document.getElementById(i), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let all = {}; try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
+const med = (a) => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0;
+const verdict = (r) => r.ok === ROUNDS ? ['يعمل', 'ok'] : r.ok >= 3 ? ['متقطع', 'mid'] : ['لا يعمل', 'no'];
+
+async function probe(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), LIMIT), s = performance.now();
+  try { await fetch(url + '?t=' + Date.now() + Math.random().toString(36).slice(2), { method: 'HEAD', mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: c.signal }); return performance.now() - s; }
+  catch (_) { return null; } finally { clearTimeout(t); }
+}
+async function run(net) {
+  const got = Object.fromEntries(HOSTS.map((h) => [h[0], []]));
+  for (let i = 1; i <= ROUNDS; i++) {
+    $('msg').textContent = 'المحاولة ' + i + ' من ' + ROUNDS + '. لا تغلق الصفحة.';
+    await Promise.all(HOSTS.map(async (h) => got[h[0]].push(await probe(h[3]))));
+    if (i < ROUNDS) await wait(GAP);
+  }
+  const res = {}; for (const h of HOSTS) { const g = got[h[0]].filter((x) => x !== null); res[h[0]] = { ok: g.length, ms: Math.round(med(g)) }; }
+  return { at: new Date().toLocaleString('en-GB'), type: (navigator.connection || {}).type || '', res };
+}
+function report() {
+  return 'نتيجة اختبار الشبكة\n' + NETS.filter((n) => all[n]).map((n) => '\n' + n + ' (' + all[n].at + (all[n].type ? '، ' + all[n].type : '') + ')\n' +
+    HOSTS.map((h) => h[1] + ': ' + all[n].res[h[0]].ok + '/' + ROUNDS + (all[n].res[h[0]].ok ? '، ' + all[n].res[h[0]].ms + 'ms' : '')).join('\n')).join('\n');
+}
+function draw() {
+  const done = NETS.filter((n) => all[n]); if (!done.length) { $('out').innerHTML = ''; return; }
+  $('out').innerHTML = done.map((n) => '<h2>' + n + '</h2><ul>' + HOSTS.map((h) => { const r = all[n].res[h[0]], v = verdict(r);
+    return '<li><div>' + h[1] + '<small>' + h[2] + '</small></div><div><b class="' + v[1] + '">' + v[0] + '</b><small>' + r.ok + ' من ' + ROUNDS + (r.ok ? '، <bdi dir="ltr">' + (r.ms / 1000).toFixed(1) + '</bdi> ثانية' : '') + '</small></div></li>'; }).join('') + '</ul>').join('') +
+    '<button id="wa">أرسل النتيجة بواتساب</button><button id="cp" class="sec">انسخ النتيجة</button>';
+  $('wa').onclick = () => { location.href = 'https://wa.me/249912243850?text=' + encodeURIComponent(report()); };
+  $('cp').onclick = async () => { try { await navigator.clipboard.writeText(report()); $('cp').textContent = 'تم النسخ'; } catch (_) { prompt('انسخ النص:', report()); } };
+}
+$('f').onsubmit = async (e) => {
+  e.preventDefault();
+  const net = (new FormData($('f'))).get('net');
+  if (!net) { $('msg').textContent = 'اختر الشريحة أولاً.'; return; }
+  if (!$('vpn').checked) { $('msg').textContent = 'أغلق VPN والواي فاي ثم علّم المربع. بدون ذلك لا تفيد النتيجة.'; return; }
+  if ((navigator.connection || {}).type === 'wifi') { $('msg').textContent = 'الهاتف على الواي فاي الآن. أغلقه واستخدم بيانات الشريحة.'; return; }
+  $('go').disabled = true;
+  const r = await run(net); $('go').disabled = false;
+  if (HOSTS.every((h) => !r.res[h[0]].ok)) { $('msg').textContent = 'لا يوجد إنترنت على هذه الشريحة الآن. لم تُحفظ النتيجة، فحاول لاحقاً.'; return; }
+  all[net] = r; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (_) {}
+  const left = NETS.filter((n) => !all[n]);
+  $('msg').textContent = left.length ? 'انتهى اختبار ' + net + '. بدّل الشريحة ثم اختبر ' + left.join(' و') + '.' : 'اكتملت الشبكات الثلاث. أرسل النتيجة.';
+  $('vpn').checked = false; draw();
+};
+draw();
+</script>
+</body>
+</html>
